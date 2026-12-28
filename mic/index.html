@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Болталка — Микрофон</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card: #1a1e2a;
+      --card-border: #2a3142;
+      --text: #f2f4f8;
+      --muted: #98a2b3;
+      --accent: #3b82f6;
+      --accent-glow: rgba(59, 130, 246, 0.35);
+      --rec: #ef4444;
+      --rec-glow: rgba(239, 68, 68, 0.45);
+      --ok: #22c55e;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100dvh;
+    }
+    .wrap {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 16px 16px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .badge {
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      color: var(--muted);
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .badge.ready .dot { background: var(--ok); }
+    .badge.ready { color: #dcfce7; border-color: rgba(34, 197, 94, 0.35); }
+    .badge.loading .dot { background: var(--warn); }
+    .badge.error .dot { background: var(--rec); }
+
+    .seg {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .seg button {
+      border: 0;
+      border-radius: 9px;
+      padding: 10px 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+      background: transparent;
+      cursor: pointer;
+    }
+    .seg button.active {
+      background: #283044;
+      color: var(--text);
+    }
+
+    .mic-panel {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      padding: 26px 16px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    .mic-btn {
+      width: 148px;
+      height: 148px;
+      border-radius: 50%;
+      border: 0;
+      background: linear-gradient(145deg, #3b82f6, #2563eb);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 10px 30px var(--accent-glow);
+      cursor: pointer;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+    .mic-btn:active { transform: scale(0.96); }
+    .mic-btn.recording {
+      background: linear-gradient(145deg, #ef4444, #dc2626);
+      box-shadow: 0 0 0 12px var(--rec-glow), 0 12px 32px rgba(239, 68, 68, 0.4);
+      animation: pulse 1.2s infinite ease-in-out;
+    }
+    .mic-btn.busy {
+      background: linear-gradient(145deg, #475569, #334155);
+      box-shadow: none;
+    }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 8px var(--rec-glow), 0 12px 32px rgba(239, 68, 68, 0.35); }
+      50% { box-shadow: 0 0 0 20px rgba(239, 68, 68, 0.18), 0 12px 32px rgba(239, 68, 68, 0.5); }
+    }
+    .mic-btn svg { width: 46px; height: 46px; fill: currentColor; }
+    .mic-label { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+
+    .timer {
+      font-size: 22px;
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .meter {
+      width: 100%;
+      max-width: 260px;
+      height: 8px;
+      border-radius: 999px;
+      background: #0f131d;
+      overflow: hidden;
+    }
+    .meter-fill {
+      width: 0%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #22c55e, #f59e0b, #ef4444);
+      transition: width 0.06s linear;
+    }
+    .hint {
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
+      min-height: 18px;
+    }
+    .hint.err { color: #fca5a5; }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+    }
+    .btn {
+      flex: 1;
+      border: 1px solid var(--card-border);
+      background: var(--card);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:active { background: #262d3f; }
+    .btn.stop-tts { border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .card-head .ok { color: #86efac; font-weight: 600; }
+    .result-text {
+      font-size: 16px;
+      line-height: 1.45;
+      color: var(--text);
+      word-break: break-word;
+      min-height: 24px;
+    }
+    .copy-btn {
+      border: 1px solid var(--card-border);
+      background: #252b3b;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .copy-btn:active { background: #334155; }
+
+    .history-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin: 4px 0 0 2px;
+    }
+    .history-item {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .history-item .txt {
+      font-size: 14px;
+      line-height: 1.4;
+      color: #e5e7eb;
+      word-break: break-word;
+      flex: 1;
+    }
+    .history-item .meta {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .empty {
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
+      padding: 8px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Болталка — Микрофон</h1>
+      <div id="statusBadge" class="badge loading">
+        <span class="dot"></span>
+        <span id="statusText">Подключение…</span>
+      </div>
+    </header>
+
+    <div class="seg" role="tablist" aria-label="Режим кнопки">
+      <button id="modeTap" class="active" type="button">Нажатие (Старт/Стоп)</button>
+      <button id="modeHold" type="button">Удержание (Hold)</button>
+    </div>
+
+    <div class="mic-panel">
+      <button id="micBtn" class="mic-btn" type="button" aria-label="Запись голоса">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a1 1 0 1 0-2 0 3 3 0 0 1-6 0 1 1 0 1 0-2 0 5 5 0 0 0 4 4.9V19H8a1 1 0 1 0 0 2h8a1 1 0 1 0 0-2h-3v-3.1A5 5 0 0 0 17 11z"/>
+        </svg>
+        <span id="micLabel" class="mic-label">Говорить</span>
+      </button>
+      <div id="timer" class="timer">00:00</div>
+      <div class="meter"><div id="meterFill" class="meter-fill"></div></div>
+      <div id="hint" class="hint">Нажми и говори — текст скопируется в буфер ПК</div>
+    </div>
+
+    <div class="actions">
+      <button id="stopTtsBtn" class="btn stop-tts" type="button">Стоп озвучка</button>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span id="resultMeta">Последний результат</span>
+        <button id="copyLastBtn" class="copy-btn" type="button" style="display:none;">Скопировать на ПК</button>
+      </div>
+      <div id="resultText" class="result-text" style="color: var(--muted);">Пока пусто</div>
+    </div>
+
+    <div class="history-title">История</div>
+    <div id="historyList"><div class="empty">Здесь появятся последние фразы</div></div>
+  </div>
+
+  <script>
+    (() => {
+      const TARGET_SR = 16000;
+      const MAX_HISTORY = 10;
+
+      const statusBadge = document.getElementById("statusBadge");
+      const statusText = document.getElementById("statusText");
+      const modeTap = document.getElementById("modeTap");
+      const modeHold = document.getElementById("modeHold");
+      const micBtn = document.getElementById("micBtn");
+      const micLabel = document.getElementById("micLabel");
+      const timerEl = document.getElementById("timer");
+      const meterFill = document.getElementById("meterFill");
+      const hintEl = document.getElementById("hint");
+      const stopTtsBtn = document.getElementById("stopTtsBtn");
+      const resultMeta = document.getElementById("resultMeta");
+      const resultText = document.getElementById("resultText");
+      const copyLastBtn = document.getElementById("copyLastBtn");
+      const historyList = document.getElementById("historyList");
+
+      let mode = "tap"; // "tap" | "hold"
+      let recording = false;
+      let busy = false;
+      let holdActive = false;
+
+      let audioCtx = null;
+      let mediaStream = null;
+      let sourceNode = null;
+      let processorNode = null;
+      let muteGain = null;
+      let chunks = [];
+      let inputSampleRate = 48000;
+      let recStartedAt = 0;
+      let timerId = null;
+
+      let lastText = "";
+      let history = [];
+
+      function setHint(msg, isErr = false) {
+        hintEl.textContent = msg;
+        hintEl.classList.toggle("err", isErr);
+      }
+
+      function formatTime(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        const mm = String(Math.floor(s / 60)).padStart(2, "0");
+        const ss = String(s % 60).padStart(2, "0");
+        return `${mm}:${ss}`;
+      }
+
+      function setMode(next) {
+        if (recording) return;
+        mode = next;
+        modeTap.classList.toggle("active", mode === "tap");
+        modeHold.classList.toggle("active", mode === "hold");
+        setHint(mode === "tap"
+          ? "Нажми и говори — текст скопируется в буфер ПК"
+          : "Удерживай кнопку пока говоришь, потом отпусти");
+      }
+
+      modeTap.addEventListener("click", () => setMode("tap"));
+      modeHold.addEventListener("click", () => setMode("hold"));
+
+      async function pollHealth() {
+        try {
+          const r = await fetch("/health", { cache: "no-store" });
+          const data = await r.json();
+          if (data.status === "ready") {
+            statusBadge.className = "badge ready";
+            statusText.textContent = "Готов (GigaAM v3)";
+          } else if (data.status === "loading") {
+            statusBadge.className = "badge loading";
+            statusText.textContent = "Загрузка модели…";
+          } else {
+            statusBadge.className = "badge error";
+            statusText.textContent = "Ошибка модели";
+          }
+        } catch (e) {
+          statusBadge.className = "badge error";
+          statusText.textContent = "Нет связи с ПК";
+        }
+      }
+      pollHealth();
+      setInterval(pollHealth, 5000);
+
+      function mergeChunks(list) {
+        let total = 0;
+        for (const a of list) total += a.length;
+        const out = new Float32Array(total);
+        let offset = 0;
+        for (const a of list) {
+          out.set(a, offset);
+          offset += a.length;
+        }
+        return out;
+      }
+
+      function resampleLinear(input, srcRate, dstRate) {
+        if (srcRate === dstRate) return input;
+        const ratio = srcRate / dstRate;
+        const outLen = Math.max(1, Math.round(input.length / ratio));
+        const out = new Float32Array(outLen);
+        for (let i = 0; i < outLen; i++) {
+          const pos = i * ratio;
+          const idx = Math.floor(pos);
+          const frac = pos - idx;
+          const s0 = input[idx] || 0;
+          const s1 = input[Math.min(idx + 1, input.length - 1)] || s0;
+          out[i] = s0 + (s1 - s0) * frac;
+        }
+        return out;
+      }
+
+      function encodeWav16Mono(samples, sampleRate) {
+        const buffer = new ArrayBuffer(44 + samples.length * 2);
+        const view = new DataView(buffer);
+        const writeStr = (off, str) => {
+          for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+        };
+        writeStr(0, "RIFF");
+        view.setUint32(4, 36 + samples.length * 2, true);
+        writeStr(8, "WAVE");
+        writeStr(12, "fmt ");
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true); // PCM
+        view.setUint16(22, 1, true); // mono
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, "data");
+        view.setUint32(40, samples.length * 2, true);
+        let off = 44;
+        for (let i = 0; i < samples.length; i++) {
+          const s = Math.max(-1, Math.min(1, samples[i]));
+          view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+          off += 2;
+        }
+        return new Blob([buffer], { type: "audio/wav" });
+      }
+
+      function releaseAudio() {
+        if (timerId) {
+          clearInterval(timerId);
+          timerId = null;
+        }
+        meterFill.style.width = "0%";
+        if (processorNode) {
+          processorNode.onaudioprocess = null;
+          try { processorNode.disconnect(); } catch {}
+          processorNode = null;
+        }
+        if (sourceNode) {
+          try { sourceNode.disconnect(); } catch {}
+          sourceNode = null;
+        }
+        if (muteGain) {
+          try { muteGain.disconnect(); } catch {}
+          muteGain = null;
+        }
+        if (mediaStream) {
+          mediaStream.getTracks().forEach((t) => { try { t.stop(); } catch {} });
+          mediaStream = null;
+        }
+        if (audioCtx) {
+          try { audioCtx.close(); } catch {}
+          audioCtx = null;
+        }
+      }
+
+      async function startRecording() {
+        if (recording || busy) return;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          setHint("Браузер заблокировал микрофон. Открой страницу по https://", true);
+          return;
+        }
+        try {
+          mediaStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              channelCount: 1,
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+            },
+          });
+        } catch (err) {
+          setHint("Нет доступа к микрофону: " + (err.message || err.name), true);
+          return;
+        }
+
+        const AC = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AC();
+        if (audioCtx.state === "suspended") {
+          try { await audioCtx.resume(); } catch {}
+        }
+        inputSampleRate = audioCtx.sampleRate;
+        chunks = [];
+
+        sourceNode = audioCtx.createMediaStreamSource(mediaStream);
+        processorNode = audioCtx.createScriptProcessor(4096, 1, 1);
+        muteGain = audioCtx.createGain();
+        muteGain.gain.value = 0;
+
+        processorNode.onaudioprocess = (ev) => {
+          if (!recording) return;
+          const ch = ev.inputBuffer.getChannelData(0);
+          const copy = new Float32Array(ch.length);
+          copy.set(ch);
+          chunks.push(copy);
+
+          let sum = 0;
+          for (let i = 0; i < ch.length; i++) sum += ch[i] * ch[i];
+          const rms = Math.sqrt(sum / ch.length);
+          const pct = Math.min(100, Math.round(rms * 420));
+          meterFill.style.width = `${pct}%`;
+        };
+
+        sourceNode.connect(processorNode);
+        processorNode.connect(muteGain);
+        muteGain.connect(audioCtx.destination);
+
+        recording = true;
+        recStartedAt = Date.now();
+        timerEl.textContent = "00:00";
+        timerId = setInterval(() => {
+          timerEl.textContent = formatTime((Date.now() - recStartedAt) / 1000);
+        }, 200);
+
+        micBtn.classList.add("recording");
+        micLabel.textContent = mode === "tap" ? "Стоп" : "Слушаю";
+        setHint("Идёт запись…");
+      }
+
+      async function stopAndSend() {
+        if (!recording) return;
+        recording = false;
+        micBtn.classList.remove("recording");
+
+        const elapsedSec = (Date.now() - recStartedAt) / 1000;
+        const captured = mergeChunks(chunks);
+        const srcRate = inputSampleRate;
+        chunks = [];
+        releaseAudio();
+
+        if (elapsedSec < 0.25 || captured.length < srcRate * 0.2) {
+          micLabel.textContent = "Говорить";
+          setHint("Слишком короткая запись — попробуй чуть дольше", true);
+          return;
+        }
+
+        busy = true;
+        micBtn.classList.add("busy");
+        micLabel.textContent = "Думаю…";
+        setHint("Распознаю на компьютере…");
+
+        try {
+          const resampled = resampleLinear(captured, srcRate, TARGET_SR);
+          const wavBlob = encodeWav16Mono(resampled, TARGET_SR);
+          const resp = await fetch("/transcribe", {
+            method: "POST",
+            headers: { "Content-Type": "audio/wav" },
+            body: wavBlob,
+          });
+          const data = await resp.json();
+          if (!resp.ok || !data.ok) {
+            throw new Error(data.error || `HTTP ${resp.status}`);
+          }
+          const txt = (data.text || "").trim();
+          if (!txt) {
+            resultMeta.textContent = "Речь не распознана";
+            resultText.textContent = "Попробуй сказать чуть громче или ближе к микрофону";
+            resultText.style.color = "var(--muted)";
+            copyLastBtn.style.display = "none";
+            setHint("Тишина или неразборчиво");
+          } else {
+            lastText = txt;
+            const secStr = (data.asr_ms / 1000).toFixed(2);
+            resultMeta.innerHTML = `<span class="ok">Скопировано в буфер ПК</span> · ${secStr} сек`;
+            resultText.textContent = txt;
+            resultText.style.color = "var(--text)";
+            copyLastBtn.style.display = "inline-block";
+            setHint("Готово! Вставь на ПК через Ctrl+V");
+            addHistory(txt, secStr);
+          }
+        } catch (err) {
+          setHint("Ошибка отправки: " + (err.message || err), true);
+        } finally {
+          busy = false;
+          micBtn.classList.remove("busy");
+          micLabel.textContent = "Говорить";
+        }
+      }
+
+      async function copyToPc(text, btnEl) {
+        try {
+          const r = await fetch("/copy", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text }),
+          });
+          const data = await r.json();
+          if (data.ok && btnEl) {
+            const old = btnEl.textContent;
+            btnEl.textContent = "Скопировано!";
+            setTimeout(() => { btnEl.textContent = old; }, 1200);
+          }
+        } catch (e) {
+          setHint("Не удалось скопировать на ПК", true);
+        }
+      }
+
+      function addHistory(text, secStr) {
+        const now = new Date();
+        const ts = now.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        history.unshift({ text, meta: `${ts} · ${secStr} сек` });
+        if (history.length > MAX_HISTORY) history.length = MAX_HISTORY;
+        renderHistory();
+      }
+
+      function renderHistory() {
+        historyList.innerHTML = "";
+        if (!history.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty";
+          empty.textContent = "Здесь появятся последние фразы";
+          historyList.appendChild(empty);
+          return;
+        }
+        for (const item of history) {
+          const row = document.createElement("div");
+          row.className = "history-item";
+
+          const left = document.createElement("div");
+          left.style.flex = "1";
+          const txtEl = document.createElement("div");
+          txtEl.className = "txt";
+          txtEl.textContent = item.text;
+          const metaEl = document.createElement("div");
+          metaEl.className = "meta";
+          metaEl.textContent = item.meta;
+          left.appendChild(txtEl);
+          left.appendChild(metaEl);
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "copy-btn";
+          btn.textContent = "Скопировать";
+          btn.addEventListener("click", () => copyToPc(item.text, btn));
+
+          row.appendChild(left);
+          row.appendChild(btn);
+          historyList.appendChild(row);
+        }
+      }
+
+      copyLastBtn.addEventListener("click", () => {
+        if (lastText) copyToPc(lastText, copyLastBtn);
+      });
+
+      stopTtsBtn.addEventListener("click", async () => {
+        try {
+          await fetch("/tts-stop", { method: "POST" });
+          setHint("Команда «Стоп озвучка» отправлена");
+        } catch {
+          setHint("Не удалось остановить озвучку", true);
+        }
+      });
+
+      // Tap mode
+      micBtn.addEventListener("click", (ev) => {
+        if (mode !== "tap") {
+          ev.preventDefault();
+          return;
+        }
+        if (recording) stopAndSend();
+        else startRecording();
+      });
+
+      // Hold mode
+      micBtn.addEventListener("pointerdown", (ev) => {
+        if (mode !== "hold" || busy) return;
+        ev.preventDefault();
+        holdActive = true;
+        try { micBtn.setPointerCapture(ev.pointerId); } catch {}
+        startRecording();
+      });
+
+      const endHold = (ev) => {
+        if (mode !== "hold" || !holdActive) return;
+        ev.preventDefault();
+        holdActive = false;
+        stopAndSend();
+      };
+      micBtn.addEventListener("pointerup", endHold);
+      micBtn.addEventListener("pointercancel", endHold);
+
+      // Avoid context menu on long press on Android
+      micBtn.addEventListener("contextmenu", (ev) => ev.preventDefault());
+    })();
+  </script>
+</body>
+</html>

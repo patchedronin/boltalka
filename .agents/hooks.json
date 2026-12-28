@@ -1,0 +1,12 @@
+{
+  "boltalka-tts": {
+    "enabled": true,
+    "Stop": [
+      {
+        "type": "command",
+        "command": "..\\.venv\\Scripts\\python.exe ..\\tts\\hook_stop.py",
+        "timeout": 15
+      }
+    ]
+  }
+}

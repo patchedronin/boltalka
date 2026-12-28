@@ -1,0 +1,41 @@
+# Python / venv
+.venv/
+**/__pycache__/
+*.pyc
+*.pyo
+
+# Models & large binaries
+models/
+*.pt
+*.onnx
+*.tzf
+*.gz
+
+# TTS runtime artifacts
+tts/tts.log
+tts/pending.txt
+tts/last_spoken.json
+tts/server.pid
+tts/worker.pid
+tts/tmp/
+tts/test_*.wav
+tts/tmp_*
+
+# Mic server runtime & TLS certs
+mic/cert.pem
+mic/key.pem
+mic/mic.log
+mic/tmp/
+
+# Android binaries, keys & build output
+android/*.apk
+android/*.idsig
+android/*.jks
+android/*.keystore
+android/voiceime/build/
+android/voiceime/assets/
+android/voiceime/jniLibs/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db

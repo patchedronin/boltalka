@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "speaker": "baya",
+  "style": "velvet",
+  "ssml_rate": "slow",
+  "ssml_pitch": null,
+  "eq": "warm",
+  "sample_rate": 48000,
+  "threads": 8,
+  "max_chars_total": 4000,
+  "first_chunk_chars": 110,
+  "max_chunk_chars": 240,
+  "skip_code_blocks": true,
+  "use_homographs": false,
+  "server_port": 18765,
+  "idle_timeout_sec": 3600,
+  "model_path": "models/v5_ru.pt"
+}

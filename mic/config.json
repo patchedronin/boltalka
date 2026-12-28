@@ -1,0 +1,8 @@
+{
+  "host": "0.0.0.0",
+  "port": 8443,
+  "model": "gigaam-v3-e2e-ctc",
+  "quantization": "int8",
+  "use_vad_over_sec": 20.0,
+  "tts_server_port": 18765
+}
